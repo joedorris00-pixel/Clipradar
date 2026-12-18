@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ClipRadar</title>
+<meta name="claude:search" content="ClipRadar is a free board for stream clippers showing fast-rising Twitch clips, hook and caption ideas, a saved list and a posting checklist.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0b10;--card:#16161f;--ink:#f5f5f7;--mute:#a2a2b3;--hot:#c6ff3d;--pick:#c6ff3d;--on:#0b0b10;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.5 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:28px 16px}
+h1{font-size:3rem;font-weight:800;letter-spacing:-.04em;margin:0;color:var(--hot);line-height:1}
+p{margin:6px 0;color:var(--mute);overflow-wrap:anywhere}
+nav{display:flex;gap:8px;overflow-x:auto;margin:20px 0}
+button{font:inherit;white-space:nowrap;border:1px solid #34344a;background:var(--card);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+button[aria-pressed=true]{background:var(--pick);border-color:var(--pick);color:var(--on)}
+#feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;align-items:start}
+article{background:var(--card);border:1px solid #262636;border-radius:18px;padding:18px}
+h2{font-size:1.25rem;line-height:1.25;margin:0 0 8px}
+.bar{height:4px;background:var(--hot);border-radius:4px;margin:14px 0 6px}
+input{width:100%;font:inherit;padding:12px;margin-top:16px;border-radius:10px;border:1px solid #34344a;background:var(--card);color:var(--ink)}
+summary{cursor:pointer;margin:10px 0;color:var(--ink)}
+a{color:var(--hot);margin-right:12px}
+img{width:100%;border-radius:10px;aspect-ratio:16/9;object-fit:cover}
+li{margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>ClipRadar</h1>
+<p id="status">Loading clips…</p>
+<input id="q" type="search" placeholder="Search streamer, game or title" aria-label="Search">
+<nav id="nav"></nav>
+<div id="feed"></div>
+</main>
+<script>
+const TABS=['Trending','Gaming','Just chatting','Saved','Ideas','Checklist'];
+let tab='Trending',clips=[],saved={};
+try{saved=JSON.parse(localStorage.getItem('saved'))||{}}catch(e){}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const chat=c=>['Just Chatting','IRL'].includes(c.game);
+const HOOKS={chat:['Chat did not expect this','Wait for the reaction','This got awkward fast','Who is right here?'],game:['Watch how this ends','That should not have worked','The timing is unreal','Would you have survived this?']};
+const hook=c=>{const h=HOOKS[chat(c)?'chat':'game'];return h[c.url.length%h.length]};
+const IDEAS=['<b>Top 3 of the day:</b> count down the three fastest-rising clips.','<b>Reaction chain:</b> several streamers reacting to the same thing.','<b>Before and after:</b> the confident claim, then the fail.','<b>Chat vs streamer:</b> put the message on screen, then the reply.','<b>Series:</b> one streamer, one theme, numbered parts.','<b>Explain it:</b> one line of context for people who missed the stream.'];
+const CHECK=['Watch the whole clip first','Check the streamer’s clipping rules','Start on the action in the first 2 seconds','Add captions and keep them clear of app buttons','Credit the streamer','Don’t use a title that claims something the clip doesn’t show'];
+function card(c){return`<article><a href="${esc(c.url)}" target="_blank" rel="noopener"><img src="${esc(c.img)}" alt="" loading="lazy"></a><h2>${esc(c.title)}</h2><p>${esc(c.who)}, ${esc(c.game)}</p><p>${c.views} views, about ${Math.round(c.views/c.hours)} per hour</p><p><b>Hook:</b> ${hook(c)}</p><a href="${esc(c.url)}" target="_blank" rel="noopener">Watch</a><button data-copy="${esc(c.url)}">Copy caption</button> <button data-save="${esc(c.url)}">${saved[c.url]?'Remove':'Save'}</button></article>`}
+function draw(){
+nav.innerHTML=TABS.map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t}</button>`).join('');
+if(tab==='Ideas'||tab==='Checklist'){feed.innerHTML=(tab==='Ideas'?IDEAS:CHECK).map(x=>`<article>${x}</article>`).join('');return}
+const s=q.value.toLowerCase();
+const list=(tab==='Saved'?Object.values(saved):clips.filter(c=>tab==='Trending'||(tab==='Just chatting')===chat(c))).filter(c=>(c.who+c.game+c.title).toLowerCase().includes(s));
+feed.innerHTML=list.slice(0,40).map(card).join('')||'<p>Nothing to show here yet. Try the Ideas tab while clips load.</p>';
+}
+document.addEventListener('click',e=>{const d=e.target.dataset;
+if(d.tab)tab=d.tab;
+else if(d.save){if(saved[d.save])delete saved[d.save];else saved[d.save]=clips.find(c=>c.url===d.save);try{localStorage.setItem('saved',JSON.stringify(saved))}catch(x){}}
+else if(d.copy){const c=clips.find(c=>c.url===d.copy)||saved[d.copy];navigator.clipboard.writeText(`${hook(c)} 🎥 ${c.who} #${c.who.replace(/\W/g,'')} #clips`).then(()=>e.target.textContent='Copied');return}
+else return;draw()});
+q.oninput=draw;
+function load(){fetch('/api/clips').then(r=>r.json().catch(()=>{throw Error('The clip server was not found. Open this on your Netlify address and check that clips.mjs is in netlify/functions.')})).then(d=>{if(d.error)throw Error(d.error);clips=d.clips;status_.textContent='Fastest-rising Twitch clips from the last 24 hours. Updated '+new Date(d.updated).toLocaleTimeString();draw()}).catch(e=>{status_.textContent='Live clips unavailable. '+e.message})}
+const status_=document.getElementById('status');
+draw();load();setInterval(load,600000);
+</script>
+</body>
+</html>
