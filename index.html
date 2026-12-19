@@ -26,6 +26,10 @@ summary{cursor:pointer;margin:10px 0;color:var(--ink)}
 a{color:var(--hot);margin-right:12px}
 img{width:100%;border-radius:10px;aspect-ratio:16/9;object-fit:cover}
 li{margin:8px 0}
+.rank{background:var(--hot);color:var(--on);padding:3px 12px;border-radius:99px;font-weight:800}
+.hot{color:#ff6b3d;font-weight:800}
+.feat{grid-column:1/-1;border-color:var(--hot)}
+.feat h2{font-size:1.8rem}
 article button{display:block;white-space:normal;text-align:left;margin:6px 0;width:100%}
 </style>
 </head>
@@ -51,13 +55,13 @@ chat(c)?pick([`${n} said this live and chat lost it`,`This got awkward fast on $
 t.endsWith('?')?t:pick(['Tell me you saw that coming','Nobody was ready for this','Rate this moment 1 to 10'],2)]};
 const IDEAS=['<b>Top 3 of the day:</b> count down the three fastest-rising clips.','<b>Reaction chain:</b> several streamers reacting to the same thing.','<b>Before and after:</b> the confident claim, then the fail.','<b>Chat vs streamer:</b> put the message on screen, then the reply.','<b>Series:</b> one streamer, one theme, numbered parts.','<b>Explain it:</b> one line of context for people who missed the stream.'];
 const CHECK=['Watch the whole clip first','Check the streamer’s clipping rules','Start on the action in the first 2 seconds','Add captions and keep them clear of app buttons','Credit the streamer','Don’t use a title that claims something the clip doesn’t show'];
-function card(c){return`<article><a href="${esc(c.url)}" target="_blank" rel="noopener"><img src="${esc(c.img)}" alt="" loading="lazy"></a><h2>${esc(c.title)}</h2><p>${esc(c.who)}, ${esc(c.game)}</p><p>${c.views} views, about ${Math.round(c.views/c.hours)} per hour</p><p><b>Hook ideas</b> (tap to copy)</p>${hooks(c).map((x,i)=>`<button data-h="${i}" data-u="${esc(c.url)}">${esc(x)}</button>`).join('')}<a href="${esc(c.url)}" target="_blank" rel="noopener">Watch</a><button data-save="${esc(c.url)}">${saved[c.url]?'Remove':'Save'}</button></article>`}
+function card(c,i,feat){const hot=c.views/c.hours>=300;return`<article class="${feat?'feat':''}"><a href="${esc(c.url)}" target="_blank" rel="noopener"><img src="${esc(c.img)}" alt="" loading="lazy"></a><p>${i===null?'':`<span class="rank">${feat?'Top clip right now':'#'+(i+1)}</span>`}${hot?' <span class="hot">Rising fast</span>':''}</p><h2>${esc(c.title)}</h2><p>${esc(c.who)}, ${esc(c.game)}</p><p>${c.views} views, about ${Math.round(c.views/c.hours)} per hour</p><details><summary>Hook ideas (tap to copy)</summary>${hooks(c).map((x,k)=>`<button data-h="${k}" data-u="${esc(c.url)}">${esc(x)}</button>`).join('')}</details><a href="${esc(c.url)}" target="_blank" rel="noopener">Watch</a><button data-save="${esc(c.url)}">${saved[c.url]?'Remove':'Save'}</button></article>`}
 function draw(){
 nav.innerHTML=TABS.map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t}</button>`).join('');
 if(tab==='Ideas'||tab==='Checklist'){feed.innerHTML=(tab==='Ideas'?IDEAS:CHECK).map(x=>`<article>${x}</article>`).join('');return}
 const s=q.value.toLowerCase();
 const list=(tab==='Saved'?Object.values(saved):clips.filter(c=>tab==='Trending'||(tab==='Just chatting')===chat(c))).filter(c=>(c.who+c.game+c.title).toLowerCase().includes(s));
-feed.innerHTML=list.slice(0,40).map(card).join('')||'<p>Nothing to show here yet. Try the Ideas tab while clips load.</p>';
+feed.innerHTML=list.slice(0,40).map((c,i)=>card(c,tab==='Saved'?null:i,i===0&&tab==='Trending'&&!s)).join('')||'<p>Nothing to show here yet. Try the Ideas tab while clips load.</p>';
 }
 document.addEventListener('click',e=>{const d=e.target.dataset;
 if(d.tab)tab=d.tab;
