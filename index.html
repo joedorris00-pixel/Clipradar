@@ -26,6 +26,7 @@ summary{cursor:pointer;margin:10px 0;color:var(--ink)}
 a{color:var(--hot);margin-right:12px}
 img{width:100%;border-radius:10px;aspect-ratio:16/9;object-fit:cover}
 li{margin:8px 0}
+article button{display:block;white-space:normal;text-align:left;margin:6px 0;width:100%}
 </style>
 </head>
 <body>
@@ -42,11 +43,15 @@ let tab='Trending',clips=[],saved={};
 try{saved=JSON.parse(localStorage.getItem('saved'))||{}}catch(e){}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const chat=c=>['Just Chatting','IRL'].includes(c.game);
-const HOOKS={chat:['Chat did not expect this','Wait for the reaction','This got awkward fast','Who is right here?'],game:['Watch how this ends','That should not have worked','The timing is unreal','Would you have survived this?']};
-const hook=c=>{const h=HOOKS[chat(c)?'chat':'game'];return h[c.url.length%h.length]};
+const hooks=c=>{const n=c.who,g=c.game,r=c.views/c.hours,h=[...c.url].reduce((a,x)=>a+x.charCodeAt(0),0);
+const pick=(a,k)=>a[(h+k)%a.length],t=c.title.trim();
+return[
+r>=300?`${n}’s clip is blowing up right now`:pick([`Wait for what ${n} does at the end`,`Watch ${n}’s face at the end`,`Stay until the last second`],0),
+chat(c)?pick([`${n} said this live and chat lost it`,`This got awkward fast on ${n}’s stream`,`Chat vs ${n}: who’s right?`],1):pick([`${n} was just playing ${g} when this happened`,`That should not have worked in ${g}`,`Would you have survived this in ${g}?`],1),
+t.endsWith('?')?t:pick(['Tell me you saw that coming','Nobody was ready for this','Rate this moment 1 to 10'],2)]};
 const IDEAS=['<b>Top 3 of the day:</b> count down the three fastest-rising clips.','<b>Reaction chain:</b> several streamers reacting to the same thing.','<b>Before and after:</b> the confident claim, then the fail.','<b>Chat vs streamer:</b> put the message on screen, then the reply.','<b>Series:</b> one streamer, one theme, numbered parts.','<b>Explain it:</b> one line of context for people who missed the stream.'];
 const CHECK=['Watch the whole clip first','Check the streamer’s clipping rules','Start on the action in the first 2 seconds','Add captions and keep them clear of app buttons','Credit the streamer','Don’t use a title that claims something the clip doesn’t show'];
-function card(c){return`<article><a href="${esc(c.url)}" target="_blank" rel="noopener"><img src="${esc(c.img)}" alt="" loading="lazy"></a><h2>${esc(c.title)}</h2><p>${esc(c.who)}, ${esc(c.game)}</p><p>${c.views} views, about ${Math.round(c.views/c.hours)} per hour</p><p><b>Hook:</b> ${hook(c)}</p><a href="${esc(c.url)}" target="_blank" rel="noopener">Watch</a><button data-copy="${esc(c.url)}">Copy caption</button> <button data-save="${esc(c.url)}">${saved[c.url]?'Remove':'Save'}</button></article>`}
+function card(c){return`<article><a href="${esc(c.url)}" target="_blank" rel="noopener"><img src="${esc(c.img)}" alt="" loading="lazy"></a><h2>${esc(c.title)}</h2><p>${esc(c.who)}, ${esc(c.game)}</p><p>${c.views} views, about ${Math.round(c.views/c.hours)} per hour</p><p><b>Hook ideas</b> (tap to copy)</p>${hooks(c).map((x,i)=>`<button data-h="${i}" data-u="${esc(c.url)}">${esc(x)}</button>`).join('')}<a href="${esc(c.url)}" target="_blank" rel="noopener">Watch</a><button data-save="${esc(c.url)}">${saved[c.url]?'Remove':'Save'}</button></article>`}
 function draw(){
 nav.innerHTML=TABS.map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t}</button>`).join('');
 if(tab==='Ideas'||tab==='Checklist'){feed.innerHTML=(tab==='Ideas'?IDEAS:CHECK).map(x=>`<article>${x}</article>`).join('');return}
@@ -57,7 +62,7 @@ feed.innerHTML=list.slice(0,40).map(card).join('')||'<p>Nothing to show here yet
 document.addEventListener('click',e=>{const d=e.target.dataset;
 if(d.tab)tab=d.tab;
 else if(d.save){if(saved[d.save])delete saved[d.save];else saved[d.save]=clips.find(c=>c.url===d.save);try{localStorage.setItem('saved',JSON.stringify(saved))}catch(x){}}
-else if(d.copy){const c=clips.find(c=>c.url===d.copy)||saved[d.copy];navigator.clipboard.writeText(`${hook(c)} 🎥 ${c.who} #${c.who.replace(/\W/g,'')} #clips`).then(()=>e.target.textContent='Copied');return}
+else if(d.h){const c=clips.find(c=>c.url===d.u)||saved[d.u];navigator.clipboard.writeText(`${hooks(c)[d.h]} #${c.who.replace(/\W/g,'')} #clips`).then(()=>e.target.textContent='Copied');return}
 else return;draw()});
 q.oninput=draw;
 function load(){fetch('/api/clips').then(r=>r.json().catch(()=>{throw Error('The clip server was not found. Open this on your Netlify address and check that clips.mjs is in netlify/functions.')})).then(d=>{if(d.error)throw Error(d.error);clips=d.clips;status_.textContent='Fastest-rising Twitch clips from the last 24 hours. Updated '+new Date(d.updated).toLocaleTimeString();draw()}).catch(e=>{status_.textContent='Live clips unavailable. '+e.message})}
